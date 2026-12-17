@@ -1,51 +1,44 @@
+import { cache } from 'react'
 import { getPayload } from 'payload'
 import { getLocale } from 'next-intl/server'
-import { permanentRedirect } from 'next/navigation'
-import { NotFoundPage } from '@/components/layout/not-found'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { ProjectListPage } from '@/features/project-list'
 import config from '@/payload.config'
 import type { Metadata } from 'next'
 import type { Project } from '@/payload-types'
 import { BASE_URL, breadcrumbList, graph, localeAlternates, type Locale } from '@/lib/seo'
 
-async function findCategory(slugOrId: string, locale?: Locale) {
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
+const findCategory = cache(async (slug: string, locale: Locale) => {
+  const payload = await getPayload({ config })
+  const base = `${locale === 'fr' ? '/fr' : ''}/categories`
+  const query = {
+    collection: 'categories',
+    locale,
+    limit: 1,
+    depth: 2,
+    populate: { projects: { image: true, name: true, releaseDate: true, slug: true } },
+  } as const
+  const result = await payload.find({ ...query, where: { slug: { equals: slug } } })
+  if (result.docs[0]) return result.docs[0]
 
-  if (/^\d+$/.test(slugOrId)) {
-    let category
-    try {
-      category = await payload.findByID({
-        collection: 'categories',
-        id: parseInt(slugOrId),
-        ...(locale ? { locale } : {}),
-      })
-    } catch {
-      return null
-    }
-    // permanentRedirect lève NEXT_REDIRECT : à garder hors du catch, qui l'avalerait
-    if (category?.slug) permanentRedirect(`/categories/${category.slug}`)
-    return category ?? null
+  // Canonical numeric slugs take precedence over legacy IDs.
+  if (/^\d+$/.test(slug) && Number(slug) <= 2147483647) {
+    const byId = await payload.find({ ...query, where: { id: { equals: Number(slug) } } })
+    const doc = byId.docs[0]
+    if (doc?.slug) permanentRedirect(`${base}/${doc.slug}`)
+    if (doc) return doc
   }
 
-  const res = await payload.find({
-    collection: 'categories',
-    where: { slug: { equals: slugOrId } },
-    limit: 1,
-    ...(locale ? { locale } : {}),
-  })
-  if (res.docs[0]) return res.docs[0]
-
-  // Slug not found — check if it was renamed
   const redirect = await payload.find({
     collection: 'redirects',
-    where: { and: [{ from: { equals: slugOrId } }, { collectionType: { equals: 'category' } }] },
+    where: { and: [{ from: { equals: slug } }, { collectionType: { equals: 'category' } }] },
     limit: 1,
     depth: 0,
   })
-  if (redirect.docs[0]) permanentRedirect(`/categories/${redirect.docs[0].to}`)
+  const to = redirect.docs[0]?.to
+  if (to && to !== slug) permanentRedirect(`${base}/${to}`)
   return null
-}
+})
 
 export async function generateMetadata({
   params,
@@ -70,45 +63,9 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: Promise<{ categorySlug: string }> }) {
   const { categorySlug } = await params
 
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const locale = (await getLocale()) as 'en' | 'fr'
-
-  const isNumericId = /^\d+$/.test(categorySlug)
-  let category
-
-  // Le try/catch n'entoure que la récupération des données : construire le JSX
-  // à l'intérieur empêcherait le catch d'attraper quoi que ce soit (React rend
-  // les composants après coup) et avalerait le NEXT_REDIRECT de permanentRedirect.
-  try {
-    if (isNumericId) {
-      category = await payload.findByID({
-        collection: 'categories',
-        id: parseInt(categorySlug),
-        locale,
-        populate: {
-          projects: { image: true, name: true, releaseDate: true, slug: true },
-        },
-      })
-    } else {
-      const res = await payload.find({
-        collection: 'categories',
-        where: { slug: { equals: categorySlug } },
-        limit: 1,
-        locale,
-        populate: {
-          projects: { image: true, name: true, releaseDate: true, slug: true },
-        },
-      })
-      category = res.docs[0]
-    }
-  } catch {
-    return <NotFoundPage />
-  }
-
-  if (isNumericId && category?.slug) permanentRedirect(`/categories/${category.slug}`)
-
-  if (!category) return <NotFoundPage />
+  const locale = (await getLocale()) as Locale
+  const category = await findCategory(categorySlug, locale)
+  if (!category) notFound()
 
   const canonicalSlug = category.slug ?? String(category.id)
   const categoryPath = `/categories/${canonicalSlug}`

@@ -1,7 +1,3 @@
-'use client'
-
-import { useEffect, useMemo, useRef } from 'react'
-import { gsap } from 'gsap'
 import { cn } from '@/lib/utils/cn'
 import { Grid, GridItem } from '@/components/layout/grid'
 import type { Project } from '@/payload-types'
@@ -21,59 +17,36 @@ const colClass = (idx: number) =>
     idx >= 4 && 'hidden lg:block lg:grid-span-2',
   )
 
+const speeds = [40, 60, 80, 90, 70, 50]
+
 export function HomePage({ projectsList }: { projectsList: Project[] }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  const projectsGroups = useMemo(() => {
-    if (projectsList.length === 0) return []
-
-    const padded = [...projectsList]
-    while (padded.length < 24) {
-      padded.push({ ...projectsList[padded.length % projectsList.length] })
-    }
-
-    const groups: Project[][] = []
-    for (let i = 0; i < 6; i++) {
-      groups.push(padded.slice((i * padded.length) / 6, ((i + 1) * padded.length) / 6))
-    }
-    return groups
-  }, [projectsList])
-
-  const speeds = [40, 60, 80, 90, 70, 50]
-
-  useEffect(() => {
-    if (!containerRef.current) return
-    const ctx = gsap.context(() => {
-      gsap.from('.grid-container > *', {
-        opacity: 0,
-        duration: 1.2,
-        stagger: 0.1,
-        delay: 0.4,
-        ease: 'power3.out',
-      })
-    }, containerRef)
-    return () => ctx.revert()
-  }, [])
+  const count = projectsList.length
+  const padded = count
+    ? Array.from({ length: Math.max(24, count) }, (_, i) => projectsList[i % count])
+    : []
+  const groups = speeds.map((_, i) =>
+    padded.slice((i * padded.length) / 6, ((i + 1) * padded.length) / 6),
+  )
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative overflow-hidden">
       <HomeHero />
-      <Grid className="h-screen pointer-events-none">
-        {projectsGroups.map((group, idx) => (
-          <GridItem key={idx} className={colClass(idx)}>
-            <InfiniteScrollColumn
-              projects={group}
-              gap={1200}
-              direction="down"
-              speed={speeds[idx]}
-              pauseOnHover={false}
-            />
-            {/* Séparateur vertical — masqué sur la dernière colonne visible */}
-            {idx < 5 && (
-              <span className="absolute top-0 -right-[calc(var(--grid-gap)/2)] bg-black w-0.5 h-full translate-x-1/2 opacity-15" />
-            )}
-          </GridItem>
-        ))}
+      <Grid aria-hidden="true" className="h-svh pointer-events-none grid-rows-[minmax(0,1fr)]">
+        {count > 0 &&
+          groups.map((group, idx) => (
+            <GridItem key={idx} className={colClass(idx)}>
+              <InfiniteScrollColumn projects={group} speed={speeds[idx]} offset={idx * 0.137} />
+              {idx < 5 && (
+                <span
+                  className={cn(
+                    'absolute top-0 -right-[calc(var(--grid-gap)/2)] bg-black w-0.5 h-full translate-x-1/2 opacity-15',
+                    idx === 1 && 'hidden sm:block',
+                    idx === 3 && 'hidden lg:block',
+                  )}
+                />
+              )}
+            </GridItem>
+          ))}
       </Grid>
     </div>
   )

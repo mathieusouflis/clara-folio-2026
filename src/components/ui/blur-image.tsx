@@ -1,14 +1,12 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useRef } from 'react'
+import { useState } from 'react'
 import type { ComponentProps } from 'react'
 
 import { SERVER_URL } from '@/lib/server-url'
 
-type Props = ComponentProps<typeof Image> & {
-  skeletonRatio?: number
-}
+type Props = ComponentProps<typeof Image>
 
 // Payload renvoie des URLs de médias absolues. Les ramener à un chemin relatif
 // quand elles pointent vers notre propre origine : Next les traite alors comme
@@ -26,47 +24,51 @@ function toSameOriginPath(src: Props['src']): Props['src'] {
   }
 }
 
-export function BlurImage({ skeletonRatio, ...props }: Props) {
-  const imgRef = useRef<HTMLImageElement>(null)
-  const skeletonRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const img = imgRef.current
-    const skeleton = skeletonRef.current
-    if (!img || !skeleton) return
-
-    img.style.opacity = '0'
-    img.style.transition = 'opacity 0.7s ease-in-out'
-
-    const reveal = () => {
-      img.style.opacity = '1'
-      skeleton.style.transition = 'opacity 0.4s ease-in-out'
-      skeleton.style.opacity = '0'
-      img.addEventListener(
-        'transitionend',
-        () => {
-          img.style.opacity = ''
-          img.style.transition = ''
-          skeleton.style.display = 'none'
-        },
-        { once: true },
-      )
-    }
-
-    img.addEventListener('load', reveal)
-    return () => img.removeEventListener('load', reveal)
-  }, [])
-
-  const wrapperStyle: React.CSSProperties = props.fill
-    ? { position: 'absolute', inset: 0 }
-    : skeletonRatio
-      ? { position: 'relative', aspectRatio: `1 / ${skeletonRatio}` }
-      : { position: 'relative' }
-
+export function BlurImage(props: Props) {
+  if (!props.src) return null
+  const src = toSameOriginPath(props.src)
+  const key = typeof src === 'string' ? src : 'default' in src ? src.default.src : src.src
+  // The local RustFS bucket runs on its own loopback port. Let the browser
+  // request it directly while the production optimizer keeps its private-IP guard.
+  const localBucket =
+    process.env.NODE_ENV === 'development' &&
+    typeof src === 'string' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(src)
   return (
-    <div style={wrapperStyle}>
-      <div ref={skeletonRef} className="blur-image-skeleton absolute inset-0 z-10" />
-      <Image ref={imgRef} {...props} src={toSameOriginPath(props.src)} />
+    <ImageWithPlaceholder
+      key={key}
+      {...props}
+      unoptimized={props.unoptimized ?? localBucket}
+      src={src}
+    />
+  )
+}
+
+function ImageWithPlaceholder({ onLoad, onError, alt, ...props }: Props) {
+  const [pending, setPending] = useState(true)
+
+  // Next/Image also calls onLoad for images already complete at hydration.
+  // Keep the placeholder behind the image so it can never hide decoded pixels.
+  return (
+    <div className={props.fill ? 'absolute inset-0 isolate' : 'relative isolate'}>
+      {pending && (
+        <div
+          aria-hidden="true"
+          className="blur-image-skeleton pointer-events-none absolute inset-0 -z-10"
+        />
+      )}
+      <Image
+        {...props}
+        alt={alt}
+        onLoad={(event) => {
+          setPending(false)
+          onLoad?.(event)
+        }}
+        onError={(event) => {
+          setPending(false)
+          onError?.(event)
+        }}
+      />
     </div>
   )
 }

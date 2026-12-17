@@ -11,7 +11,10 @@ interface StaggerInOptions {
   selector?: string
 }
 
-export function useStaggerIn<T extends HTMLElement>(ref: RefObject<T | null>, options: StaggerInOptions = {}) {
+export function useStaggerIn<T extends HTMLElement>(
+  ref: RefObject<T | null>,
+  options: StaggerInOptions = {},
+) {
   const {
     y = 0,
     x = -20,
@@ -28,5 +31,5 @@ export function useStaggerIn<T extends HTMLElement>(ref: RefObject<T | null>, op
       gsap.from(selector, { y, x, opacity: 0, duration, delay, stagger, ease })
     }, ref as RefObject<Element>)
     return () => ctx.revert()
-  }, [])
+  }, [delay, duration, ease, ref, x, y, selector, stagger])
 }

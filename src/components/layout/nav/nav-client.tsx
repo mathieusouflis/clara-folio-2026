@@ -1,9 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
-import { gsap } from 'gsap'
 import { cn } from '@/lib/utils/cn'
 import { NavPathLink } from './nav-path-link'
 import { TransitionLink } from '@/components/layout/transition/TransitionLink'
@@ -20,9 +19,6 @@ export function NavClient() {
     { label: t('contact'), href: 'mailto:contact@clarabaptista.com' },
   ]
   const [isOpen, setIsOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const linksRef = useRef<HTMLUListElement>(null)
-  const hasOpened = useRef(false)
   const pathname = usePathname()
   const [lastPathname, setLastPathname] = useState(pathname)
 
@@ -34,37 +30,23 @@ export function NavClient() {
     setIsOpen(false)
   }
 
-  // Animation GSAP du menu
   useEffect(() => {
-    if (!menuRef.current || !linksRef.current) return
-
-    if (isOpen) {
-      hasOpened.current = true
-      gsap.set(menuRef.current, { display: 'flex', opacity: 1 })
-      gsap.from(menuRef.current, { opacity: 0, duration: 0.25, ease: 'power2.out' })
-      gsap.from(Array.from(linksRef.current.children), {
-        y: 24,
-        opacity: 0,
-        stagger: 0.07,
-        duration: 0.5,
-        delay: 0.1,
-        ease: 'power3.out',
-      })
-    } else if (hasOpened.current) {
-      gsap.to(menuRef.current, {
-        opacity: 0,
-        duration: 0.2,
-        ease: 'power2.in',
-        onComplete: () => {
-          gsap.set(menuRef.current, { display: 'none' })
-        },
-      })
+    if (!isOpen) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false)
     }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
   }, [isOpen])
 
   return (
     <>
-      <nav className="fixed flex items-center justify-between top-0 left-0 w-full px-(--grid-margin) py-3 z-[10000]">
+      <nav
+        className={cn(
+          'fixed flex items-center justify-between top-0 left-0 w-full px-(--grid-margin) py-3 z-[10000]',
+          pathname.startsWith('/projects/') && 'bg-[#0000ff]',
+        )}
+      >
         {/* Logo — mix-blend-difference le fait s'inverser selon le fond */}
         <TransitionLink
           href="/"
@@ -91,6 +73,8 @@ export function NavClient() {
         <button
           className="flex md:hidden flex-col items-center justify-center gap-[5px] w-12 h-12 -mr-2"
           onClick={() => setIsOpen((v) => !v)}
+          aria-expanded={isOpen}
+          aria-controls="mobile-menu"
           aria-label={isOpen ? t('closeMenu') : t('openMenu')}
         >
           <span
@@ -116,17 +100,17 @@ export function NavClient() {
 
       {/* Overlay menu mobile */}
       <div
-        ref={menuRef}
-        className="fixed inset-0 z-[9995] bg-[#0000ff] flex-col items-center justify-center"
-        style={{ display: 'none' }}
-        aria-hidden="true"
+        id="mobile-menu"
+        className="fixed inset-0 md:hidden z-[9995] bg-[#0000ff] flex-col items-center justify-center"
+        hidden={!isOpen}
       >
-        <ul ref={linksRef} className="flex flex-col items-center gap-10">
+        <ul className="flex h-full items-center justify-center flex-col gap-[min(5svh,2.5rem)] pt-16">
           {pages.map((page) => (
             <li key={page.href}>
               <TransitionLink
+                onClick={() => setIsOpen(false)}
                 href={page.href}
-                className="text-white text-4xl font-bold uppercase tracking-wide opacity-80 hover:opacity-100 transition-opacity"
+                className="text-white text-[min(2.25rem,8svh)] font-bold uppercase tracking-wide opacity-80 hover:opacity-100 transition-opacity"
               >
                 {page.label}
               </TransitionLink>

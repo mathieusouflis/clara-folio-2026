@@ -9,7 +9,8 @@ export function CustomCursor() {
 
   useEffect(() => {
     // Only run on devices with a precise pointer (mouse/trackpad), not touch/stylus
-    if (!window.matchMedia('(pointer: fine)').matches) return
+    if (!window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches)
+      return
 
     const dot = dotRef.current
     const ring = ringRef.current

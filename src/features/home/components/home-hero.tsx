@@ -12,6 +12,7 @@ export function HomeHero() {
   const btnRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
       tl.from(titleRef.current, { y: 40, opacity: 0, duration: 1.2, delay: 0.3 })
@@ -27,20 +28,23 @@ export function HomeHero() {
 
   return (
     <div className="absolute flex flex-col items-center top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50">
-      <span className="relative">
+      <div className="relative">
         <h1
           ref={titleRef}
-          className="font-aston-script text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white whitespace-nowrap"
+          className="font-aston-script text-5xl sm:text-7xl md:text-8xl lg:text-9xl [@media(max-height:440px)]:text-[min(14svh,12vw)] text-white whitespace-nowrap"
         >
           Portfolio
         </h1>
         <p
           ref={nameRef}
-          className="absolute -bottom-4 right-0 text-white text-sm sm:text-base lg:text-xl uppercase tracking-widest"
+          className="absolute top-[136%] right-0 text-white text-sm sm:text-base lg:text-xl uppercase tracking-widest"
         >
           Clara Baptista
         </p>
-        <span ref={btnRef} className="absolute -bottom-40 sm:-bottom-48 left-1/2 -translate-x-1/2">
+        <span
+          ref={btnRef}
+          className="absolute -bottom-[min(10rem,28svh)] sm:-bottom-[min(12rem,28svh)] left-1/2 -translate-x-1/2"
+        >
           <TransitionLink
             href="/categories"
             data-cursor="open"
@@ -49,7 +53,7 @@ export function HomeHero() {
             {t('enter')}
           </TransitionLink>
         </span>
-      </span>
+      </div>
     </div>
   )
 }

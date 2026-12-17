@@ -5,11 +5,8 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getMessages } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import Script from 'next/script'
-import ReactLenis from 'lenis/react'
 import { MainLayout } from '@/components/layout/main'
 import { allFonts } from '@/lib/fonts'
-import { TransitionProvider } from '@/components/layout/transition/TransitionProvider'
-import { TransitionOverlay } from '@/components/layout/transition/TransitionOverlay'
 import { CustomCursor } from '@/components/ui/cursor'
 import { routing } from '@/i18n/routing'
 import { Time } from '@/components/layout/time'
@@ -68,12 +65,8 @@ export default async function LocaleLayout({
           </>
         )}
         <NextIntlClientProvider messages={messages}>
-          <TransitionProvider>
-            <CustomCursor />
-            <TransitionOverlay />
-            <ReactLenis root />
-            <MainLayout>{children}</MainLayout>
-          </TransitionProvider>
+          <CustomCursor />
+          <MainLayout>{children}</MainLayout>
         </NextIntlClientProvider>
         <Time />
       </body>

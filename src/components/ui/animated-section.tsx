@@ -37,6 +37,7 @@ export function AnimatedSection({
 
   useEffect(() => {
     if (!ref.current) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const ctx = gsap.context(() => {
       const target = selector ?? ref.current!
       const animProps = { y, x, opacity: 0, duration, delay, stagger, ease: 'power3.out' }
@@ -55,7 +56,7 @@ export function AnimatedSection({
       }
     }, ref)
     return () => ctx.revert()
-  }, [])
+  }, [delay, duration, mountOnly, selector, stagger, start, x, y])
 
   return (
     <div ref={ref} className={cn(className)}>

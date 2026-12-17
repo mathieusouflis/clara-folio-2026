@@ -6,22 +6,9 @@ import { getTranslations } from 'next-intl/server'
 
 export async function ProjectListPage({ category }: { category: Category }) {
   const t = await getTranslations('projectList')
-  const projects =
-    category?.relatedProjects
-      ?.map(
-        (project) =>
-          typeof project !== 'number' && {
-            ...project,
-            imageUrl: project.image && typeof project.image !== 'number' && project.image.url,
-          },
-      )
-      .sort((a, b) => {
-        if (!a || !b) return 0
-        if (!a.releaseDate && !b.releaseDate) return 0
-        if (!a.releaseDate) return 1
-        if (!b.releaseDate) return -1
-        return a.releaseDate > b.releaseDate ? -1 : 1
-      }) || []
+  const projects = (category.relatedProjects ?? [])
+    .filter((project) => typeof project !== 'number')
+    .sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''))
 
   if (projects.length === 0)
     return (
@@ -45,45 +32,39 @@ export async function ProjectListPage({ category }: { category: Category }) {
     )
 
   return (
-    <Grid className="my-10">
+    <Grid className="pt-24 pb-10">
       <GridItem span={'full'}>
-        <h1 className="text-white text-4xl sm:text-6xl lg:text-8xl">{category?.categoryName}</h1>
+        <h1 className="text-white wrap-anywhere text-4xl sm:text-6xl lg:text-8xl">
+          {category?.categoryName}
+        </h1>
       </GridItem>
       <GridItem span={'full'}>
         <div
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+          className="grid grid-cols-2 sm:grid-cols-3! lg:grid-cols-6!"
           style={{ gap: 'var(--grid-gap)' }}
         >
-          {projects.map((project, idx) =>
-            project && project.imageUrl ? (
-              <ProjectPreview
-                key={idx}
-                imageUrl={project.imageUrl}
-                projectSlug={project.slug ?? String(project.id)}
-              />
-            ) : null,
-          )}
+          {projects.map((project) => (
+            <TransitionLink
+              key={project.id}
+              href={`/projects/${project.slug || project.id}`}
+              data-cursor="view"
+              className="relative group block aspect-5/6 text-white"
+            >
+              {project.image && typeof project.image !== 'number' && project.image.url ? (
+                <BlurImage
+                  src={project.image.url}
+                  alt={project.name || project.image.alt}
+                  fill
+                  sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 17vw"
+                  className="group-hover:opacity-50 transition-opacity duration-300 object-cover"
+                />
+              ) : (
+                project.name
+              )}
+            </TransitionLink>
+          ))}
         </div>
       </GridItem>
     </Grid>
-  )
-}
-
-function ProjectPreview({ imageUrl, projectSlug }: { imageUrl: string; projectSlug: string }) {
-  return (
-    <TransitionLink
-      href={`/projects/${projectSlug}`}
-      data-cursor="view"
-      className="relative group block"
-    >
-      <BlurImage
-        src={imageUrl}
-        alt={'Project preview'}
-        width={1940}
-        height={1080}
-        skeletonRatio={1.2}
-        className="w-full h-auto group-hover:opacity-50 transition-opacity duration-300 object-cover"
-      />
-    </TransitionLink>
   )
 }

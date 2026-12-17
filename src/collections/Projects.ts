@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache'
 import type { CollectionConfig } from 'payload'
-import { translateTexts } from '@/lib/deepl/translate'
+import { translateProject } from '@/hooks/translateProject'
 import { slugify, uniqueSlug } from '@/lib/slug'
 import { syncSlugRedirects } from '@/lib/syncSlugRedirects'
 
@@ -26,6 +26,7 @@ export const Projects: CollectionConfig = {
             'projects',
             base,
             operation === 'update' ? originalDoc?.id : undefined,
+            req,
           )
         } else if (data.slug) {
           data.slug = slugify(data.slug)
@@ -35,51 +36,29 @@ export const Projects: CollectionConfig = {
     ],
     beforeDelete: [
       async ({ req, id }) => {
-        try {
-          const project = await req.payload.findByID({
-            collection: 'projects',
-            id,
+        const project = await req.payload.findByID({ collection: 'projects', id, req, depth: 0 })
+        for (const relation of project.relatedCategories ?? []) {
+          const categoryId = typeof relation === 'number' ? relation : relation.id
+          const category = await req.payload.findByID({
+            collection: 'categories',
+            id: categoryId,
             req,
+            depth: 0,
           })
-
-          if (project && project.relatedCategories) {
-            const categoryIds = (project.relatedCategories || []).map((c: any) =>
-              typeof c === 'object' ? c.id : c,
-            )
-
-            for (const categoryId of categoryIds) {
-              try {
-                const category = await req.payload.findByID({
-                  collection: 'categories',
-                  id: categoryId,
-                  req,
-                })
-
-                if (category) {
-                  const currentCount = category.projectCount || 0
-                  const newCount = Math.max(0, currentCount - 1)
-
-                  const updatedProjects = (category.relatedProjects || [])
-                    .map((p: any) => (typeof p === 'object' ? p.id : p))
-                    .filter((projectId: string) => projectId !== id)
-
-                  await req.payload.update({
-                    collection: 'categories',
-                    id: categoryId,
-                    data: {
-                      projectCount: newCount,
-                      relatedProjects: updatedProjects,
-                    },
-                    req,
-                  })
-                }
-              } catch (error) {
-                console.error(`Error updating category ${categoryId} when deleting project:`, error)
-              }
-            }
-          }
-        } catch (error) {
-          console.error(`Error in beforeDelete hook for project ${id}:`, error)
+          const keepOthers = (items: typeof category.relatedProjects) =>
+            (items ?? [])
+              .map((item) => (typeof item === 'number' ? item : item.id))
+              .filter((item) => item !== id)
+          await req.payload.update({
+            collection: 'categories',
+            id: categoryId,
+            req,
+            data: {
+              relatedProjects: keepOthers(category.relatedProjects),
+              showcasedProjects: keepOthers(category.showcasedProjects),
+            },
+            context: { skipBidirectionalSync: true },
+          })
         }
       },
     ],
@@ -91,81 +70,12 @@ export const Projects: CollectionConfig = {
           doc.slug &&
           previousDoc.slug !== doc.slug
         ) {
-          try {
-            await syncSlugRedirects(req.payload, 'project', previousDoc.slug, doc.slug)
-          } catch (err) {
-            console.error('Failed to sync slug redirects:', err)
-          }
+          await syncSlugRedirects(req, 'project', previousDoc.slug, doc.slug)
         }
       },
-      async ({ doc, req, context }) => {
-        if (context?.skipTrigger) return doc
-
-        try {
-          revalidatePath('/categories')
-        } catch {
-        }
-
-        const currentLocale = req.locale ?? 'en'
-
-        let targetLocale: 'fr' | 'en' | null = null
-        let targetLang: 'FR' | 'EN-US' | null = null
-
-        if (currentLocale === 'en') {
-          targetLocale = 'fr'
-          targetLang = 'FR'
-        } else if (currentLocale === 'fr') {
-          targetLocale = 'en'
-          targetLang = 'EN-US'
-        }
-
-        if (targetLocale && targetLang && process.env.DEEPL_API_KEY) {
-          try {
-            const textsToTranslate: string[] = []
-            textsToTranslate.push(doc.name ?? '')
-            textsToTranslate.push(doc.description ?? '')
-
-            for (const section of doc.content ?? []) {
-              textsToTranslate.push(section.title ?? '')
-              for (const d of section.contentDescription ?? []) {
-                textsToTranslate.push(d.text ?? '')
-              }
-            }
-
-            const translated = await translateTexts(textsToTranslate, targetLang)
-
-            let idx = 0
-            const translatedName = translated[idx++]
-            const translatedDescription = translated[idx++]
-            const translatedContent = (doc.content ?? []).map((section: any) => ({
-              ...section,
-              title: translated[idx++],
-              contentDescription: (section.contentDescription ?? []).map((d: any) => ({
-                ...d,
-                text: translated[idx++],
-              })),
-            }))
-
-            await req.payload.update({
-              collection: 'projects',
-              id: doc.id,
-              locale: targetLocale,
-              data: {
-                name: translatedName,
-                description: translatedDescription,
-                content: translatedContent,
-              },
-              req,
-              context: {
-                ...context,
-                skipTrigger: true, // Prevents infinite recursion loop
-              },
-            })
-          } catch (err) {
-            console.error('DeepL auto-translation failed:', err)
-          }
-        }
-
+      translateProject,
+      ({ req, doc }) => {
+        if (req.payloadAPI !== 'local') revalidatePath('/(frontend)/[locale]', 'layout')
         return doc
       },
     ],

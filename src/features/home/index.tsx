@@ -10,6 +10,7 @@ export async function HomePageWrapper() {
   const categories = await payload.find({
     collection: 'categories',
     locale,
+    select: { showcasedProjects: true },
     populate: {
       projects: {
         image: true,
@@ -22,6 +23,7 @@ export async function HomePageWrapper() {
   const projectsList = categoriesList
     .flatMap((c) => c.showcasedProjects || [])
     .filter((p) => typeof p !== 'number')
+    .filter(({ image }) => image && typeof image !== 'number' && image.url)
 
   return <HomePage projectsList={projectsList} />
 }

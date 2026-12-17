@@ -1,4 +1,4 @@
-import { withSentryConfig } from '@sentry/nextjs'
+import { withSentryConfig } from '@sentry/nextjs/config'
 import { withPayload } from '@payloadcms/next/withPayload'
 import createNextIntlPlugin from 'next-intl/plugin'
 
@@ -57,26 +57,25 @@ const nextConfig = {
   },
 }
 
-export default withSentryConfig(withNextIntl(withPayload(nextConfig, { devBundleServerPackages: false })), {
-  org: 'clara-baptista',
-  project: 'javascript-nextjs',
+export default withSentryConfig(
+  withNextIntl(withPayload(nextConfig, { devBundleServerPackages: false })),
+  {
+    org: 'clara-baptista',
+    project: 'javascript-nextjs',
 
-  // Only upload source maps in production builds
-  enabled: process.env.NODE_ENV === 'production',
+    // Only upload source maps in production builds
+    enabled: process.env.NODE_ENV === 'production',
 
-  // Only print logs for uploading source maps in CI
-  silent: !process.env.CI,
+    // Only print logs for uploading source maps in CI
+    silent: !process.env.CI,
 
-  // Upload a larger set of source maps for prettier stack traces (increases build time)
-  widenClientFileUpload: true,
+    // Upload a larger set of source maps for prettier stack traces (increases build time)
+    widenClientFileUpload: true,
 
-  sourcemaps: {
-    deleteSourcemapsAfterUpload: true,
+    sourcemaps: {
+      deleteSourcemapsAfterUpload: true,
+    },
+
+    webpack: { treeshake: { removeDebugLogging: true } },
   },
-
-  // Automatically instrument Vercel Cron Monitors (top-level option)
-  automaticVercelMonitors: true,
-
-  // Remove Sentry debug logging from production bundle
-  disableLogger: true,
-})
+)

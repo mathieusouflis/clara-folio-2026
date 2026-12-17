@@ -11,7 +11,7 @@ export function Category({
   categoryNumber,
   onHoverChange,
 }: {
-  category: PayloadCategory
+  category: Pick<PayloadCategory, 'id' | 'slug' | 'categoryName'>
   projectsNumber: number
   categoryNumber: number
   onHoverChange: (hovering: boolean) => void
@@ -46,6 +46,8 @@ export function Category({
       // Mobile : opacité pleine (pas de hover sur touch)
       // Desktop : l'animation GSAP part de 0.7
       style={{ opacity: 0.7 }}
+      onFocus={handleEnter}
+      onBlur={handleLeave}
       onMouseEnter={handleEnter}
       onMouseLeave={handleLeave}
     >
@@ -56,7 +58,7 @@ export function Category({
       <span className="flex items-baseline gap-1.5 min-w-0">
         <TransitionLink
           href={`/categories/${category.slug ?? category.id}`}
-          className="text-3xl sm:text-5xl md:text-6xl lg:text-8xl leading-tight hover:opacity-100 transition-opacity"
+          className="wrap-anywhere text-3xl sm:text-5xl md:text-6xl lg:text-8xl leading-tight hover:opacity-100 transition-opacity"
         >
           {category.categoryName}
         </TransitionLink>

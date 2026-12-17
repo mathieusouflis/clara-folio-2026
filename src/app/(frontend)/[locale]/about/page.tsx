@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { AboutPage } from '@/features/about'
 import { getPayload } from 'payload'
 import { getLocale } from 'next-intl/server'
@@ -13,11 +14,14 @@ import {
   type Locale,
 } from '@/lib/seo'
 
+const getAbout = cache(async (locale: Locale) => {
+  const payload = await getPayload({ config })
+  return payload.findGlobal({ slug: 'about', locale })
+})
+
 export async function generateMetadata(): Promise<Metadata> {
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
   const locale = (await getLocale()) as Locale
-  const aboutGlobal = await payload.findGlobal({ slug: 'about', locale })
+  const aboutGlobal = await getAbout(locale)
 
   const rawImageUrl = absoluteMediaUrl((aboutGlobal.image as Media | null)?.url)
 
@@ -41,10 +45,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
   const locale = (await getLocale()) as Locale
-  const aboutGlobal = await payload.findGlobal({ slug: 'about', depth: 1, locale })
+  const aboutGlobal = await getAbout(locale)
 
   const rawImageUrl = absoluteMediaUrl((aboutGlobal.image as Media | null)?.url)
 
@@ -57,7 +59,7 @@ export default async function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <AboutPage />
+      <AboutPage aboutGlobal={aboutGlobal} />
     </>
   )
 }

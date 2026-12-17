@@ -80,7 +80,14 @@ export default buildConfig({
       collections: {
         media: {
           disablePayloadAccessControl: true,
-          generateFileURL: ({ filename }) => `${process.env.S3_PUBLIC_URL}/${filename}`,
+          generateFileURL: ({ filename, prefix }) => {
+            // Payload includes the optional per-upload object key in the prefix.
+            const key = [...(prefix ? prefix.split('/') : []), filename]
+              .map(encodeURIComponent)
+              .join('/')
+            const base = process.env.S3_PUBLIC_URL?.replace(/\/+$/, '')
+            return base ? `${base}/${key}` : `/api/media/file/${encodeURIComponent(filename)}`
+          },
         },
       },
       bucket: process.env.S3_BUCKET || '',

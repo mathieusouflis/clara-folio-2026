@@ -6,6 +6,7 @@ import { createLocalReq, getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import config from '@/payload.config'
+import * as localeIndexes from '@/migrations/20261217_payload_3_97_locale_indexes'
 import { down, up } from '@/migrations/20261120_fix_media_object_key'
 
 const schemaName = `media_migration_${randomUUID().replaceAll('-', '')}`
@@ -82,6 +83,9 @@ describe('media object-key production migration', () => {
 
     const media = await findMedia()
     expect(media.docs).toHaveLength(1)
+    if (process.env.S3_PUBLIC_URL) {
+      expect(media.docs[0].url).toMatch(/\/legacy-storage-key\/preserved\.webp$/)
+    }
     expect(media.docs[0]).toMatchObject({
       id: 1,
       alt: 'Preserved media',
@@ -124,5 +128,39 @@ describe('media object-key production migration', () => {
 
     const media = await findMedia()
     expect(media.docs[0]).toMatchObject({ id: 1, filename: 'preserved.webp', _objectKey: null })
+  })
+
+  it('creates and rolls back all six locale indexes without losing existing rows', async () => {
+    const tables = [
+      'about_locales',
+      'categories_locales',
+      'projects_locales',
+      'projects_content_locales',
+      'projects_content_content_description_locales',
+      'services_locales',
+    ]
+    for (const table of tables) {
+      await db.drizzle.execute(sql`CREATE TABLE ${sql.identifier(table)} (_parent_id integer)`)
+      await db.drizzle.execute(sql`INSERT INTO ${sql.identifier(table)} VALUES (42)`)
+    }
+    const args = { db: db.drizzle, payload, req: await createLocalReq({}, payload) }
+    const indexes = async () =>
+      (
+        await db.drizzle.execute(sql`
+      SELECT indexname FROM pg_indexes WHERE schemaname = ${schemaName} AND indexname LIKE '%locales_parent_id_idx'
+    `)
+      ).rows
+        .map((row) => row.indexname)
+        .sort()
+    await localeIndexes.up(args)
+    await localeIndexes.up(args)
+    expect(await indexes()).toEqual(tables.map((name) => name + '_parent_id_idx').sort())
+    await localeIndexes.down(args)
+    expect(await indexes()).toEqual([])
+    for (const table of tables) {
+      expect((await db.drizzle.execute(sql`SELECT * FROM ${sql.identifier(table)}`)).rows).toEqual([
+        { _parent_id: 42 },
+      ])
+    }
   })
 })

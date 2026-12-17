@@ -5,33 +5,34 @@ import sharp from 'sharp'
 
 export const runtime = 'nodejs'
 
-// SSRF guard: /api/og is a public, unauthenticated endpoint and `imageUrl` is
-// caller-controlled. Only allow fetching from our own origin(s), over https in
-// production, so the endpoint can't be used to probe internal services / cloud
-// metadata or act as an open image proxy.
-const ALLOWED_IMAGE_HOSTS = new Set(
-  [process.env.NEXT_PUBLIC_SERVER_URL, 'https://clarabaptista.com', 'http://localhost:3000']
-    .filter(Boolean)
-    .map((u) => {
-      try {
-        return new URL(u as string).host
-      } catch {
-        return null
-      }
-    })
-    .filter((h): h is string => Boolean(h)),
-)
-
+// Only fetch configured media URLs. A public preview must never follow a
+// redirect to an arbitrary host or call this endpoint recursively.
 function isAllowedImageUrl(raw: string): boolean {
-  let url: URL
   try {
-    url = new URL(raw)
+    const url = new URL(raw)
+    if (url.username || url.password) return false
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    if (
+      url.protocol !== 'https:' &&
+      !(url.protocol === 'http:' && local && process.env.NODE_ENV === 'development')
+    )
+      return false
+    const bucket = process.env.S3_PUBLIC_URL && new URL(process.env.S3_PUBLIC_URL)
+    if (
+      bucket &&
+      url.origin === bucket.origin &&
+      url.pathname.startsWith(bucket.pathname.replace(/\/$/, '') + '/') &&
+      !url.pathname.startsWith('/api/')
+    )
+      return true
+    return (
+      url.origin ===
+        new URL(process.env.NEXT_PUBLIC_SERVER_URL || 'https://clarabaptista.com').origin &&
+      url.pathname.startsWith('/api/media/file/')
+    )
   } catch {
     return false
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false
-  if (url.protocol === 'http:' && url.hostname !== 'localhost') return false
-  return ALLOWED_IMAGE_HOSTS.has(url.host)
 }
 
 function loadFonts() {
@@ -44,15 +45,30 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB cap before handing to sharp
 
 async function fetchImageAsJpegDataUrl(imageUrl: string): Promise<string | null> {
   try {
-    const res = await fetch(imageUrl, { signal: AbortSignal.timeout(5000) })
-    if (!res.ok) return null
-    const contentType = res.headers.get('content-type')
-    if (contentType && !contentType.startsWith('image/')) return null
-    const contentLength = Number(res.headers.get('content-length'))
-    if (contentLength && contentLength > MAX_IMAGE_BYTES) return null
-    const arrayBuffer = await res.arrayBuffer()
-    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) return null
-    const buffer = Buffer.from(arrayBuffer)
+    const res = await fetch(imageUrl, { redirect: 'error', signal: AbortSignal.timeout(5000) })
+    if (!res.body) return null
+    if (
+      !res.ok ||
+      !res.headers.get('content-type')?.startsWith('image/') ||
+      Number(res.headers.get('content-length')) > MAX_IMAGE_BYTES
+    ) {
+      await res.body.cancel()
+      return null
+    }
+    const chunks: Uint8Array[] = []
+    let size = 0
+    const reader = res.body.getReader()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > MAX_IMAGE_BYTES) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(value)
+    }
+    const buffer = Buffer.concat(chunks)
     const jpeg = await sharp(buffer)
       .resize(480, 480, { fit: 'contain', background: { r: 0, g: 0, b: 255, alpha: 1 } })
       .jpeg({ quality: 85 })
@@ -65,8 +81,8 @@ async function fetchImageAsJpegDataUrl(imageUrl: string): Promise<string | null>
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
-  const title = searchParams.get('title') ?? 'Graphic Designer'
-  const pageType = searchParams.get('type') // 'Project' | 'Category' | null
+  const title = searchParams.get('title')?.slice(0, 120) || 'Graphic Designer'
+  const pageType = searchParams.get('type')?.slice(0, 32) // 'Project' | 'Category' | null
   const rawImageUrl = searchParams.get('imageUrl') // absolute URL, only for projects
 
   const { regular, bold } = loadFonts()

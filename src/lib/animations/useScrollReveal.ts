@@ -15,7 +15,10 @@ interface ScrollRevealOptions {
   selector?: string
 }
 
-export function useScrollReveal<T extends HTMLElement>(ref: RefObject<T | null>, options: ScrollRevealOptions = {}) {
+export function useScrollReveal<T extends HTMLElement>(
+  ref: RefObject<T | null>,
+  options: ScrollRevealOptions = {},
+) {
   const {
     y = 20,
     x = 0,
@@ -47,5 +50,5 @@ export function useScrollReveal<T extends HTMLElement>(ref: RefObject<T | null>,
       })
     }, ref as RefObject<Element>)
     return () => ctx.revert()
-  }, [])
+  }, [delay, duration, ease, ref, x, y, selector, stagger, start])
 }

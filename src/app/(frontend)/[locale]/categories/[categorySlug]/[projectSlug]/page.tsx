@@ -6,17 +6,17 @@ import type { Metadata } from 'next'
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ categorySlug: string; projectSlug: string }>
+  params: Promise<{ locale: string; categorySlug: string; projectSlug: string }>
 }): Promise<Metadata> {
-  const { projectSlug } = await params
-  return { alternates: { canonical: `/projects/${projectSlug}` } }
+  const { projectSlug, locale } = await params
+  return { alternates: { canonical: `${locale === 'fr' ? '/fr' : ''}/projects/${projectSlug}` } }
 }
 
 export default async function Page({
   params,
 }: {
-  params: Promise<{ categorySlug: string; projectSlug: string }>
+  params: Promise<{ locale: string; categorySlug: string; projectSlug: string }>
 }) {
-  const { projectSlug } = await params
-  permanentRedirect(`/projects/${projectSlug}`)
+  const { projectSlug, locale } = await params
+  permanentRedirect(`${locale === 'fr' ? '/fr' : ''}/projects/${projectSlug}`)
 }

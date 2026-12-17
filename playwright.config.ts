@@ -38,7 +38,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: useProductionServer ? 'pnpm start' : 'pnpm dev',
+    command: useProductionServer ? 'node tests/helpers/start-standalone.mjs' : 'pnpm dev',
+    ...(useProductionServer && { env: { NODE_OPTIONS: '--no-deprecation' } }),
     reuseExistingServer: !process.env.CI && !useProductionServer,
     url: 'http://localhost:3000',
     /* A cold Payload dev boot in CI regularly exceeds the 60s default. */

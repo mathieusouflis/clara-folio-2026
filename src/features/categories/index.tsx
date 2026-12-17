@@ -12,6 +12,7 @@ export async function CategoriesPage() {
     locale,
     limit: 0,
     sort: '-priority',
+    select: { categoryName: true, slug: true, projectCount: true, showcasedProjects: true },
     populate: {
       projects: {
         image: true,
@@ -19,7 +20,7 @@ export async function CategoriesPage() {
     },
   })
 
-  const categoriesData = categories.docs.map((category, idx) => {
+  const categoriesData = categories.docs.map((category) => {
     const projectImages =
       category.showcasedProjects?.map((project) => {
         if (typeof project !== 'number' && project.image && typeof project.image !== 'number') {
@@ -31,10 +32,9 @@ export async function CategoriesPage() {
     const finalImages = projectImages.filter((image) => image !== null && image !== undefined)
 
     return {
-      category,
+      category: { id: category.id, slug: category.slug, categoryName: category.categoryName },
       images: finalImages,
       projectCount: category.projectCount ?? 0,
-      index: idx,
     }
   })
 

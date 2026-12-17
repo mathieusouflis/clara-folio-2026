@@ -1,8 +1,8 @@
+import { cache } from 'react'
 import { getPayload } from 'payload'
 import { getLocale } from 'next-intl/server'
-import { permanentRedirect } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { ProjectPage } from '@/features/project'
-import { NotFoundPage } from '@/components/layout/not-found'
 import config from '@/payload.config'
 import type { Category, Media } from '@/payload-types'
 import type { Metadata } from 'next'
@@ -19,42 +19,36 @@ import {
 
 const localeTag: Record<Locale, string> = { en: 'en-US', fr: 'fr-FR' }
 
-async function findProject(slug: string) {
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const locale = (await getLocale()) as 'en' | 'fr'
+const findProject = cache(async (slug: string, locale: Locale) => {
+  const payload = await getPayload({ config })
+  const base = `${locale === 'fr' ? '/fr' : ''}/projects`
+  const query = {
+    collection: 'projects',
+    locale,
+    limit: 1,
+    depth: 1,
+  } as const
+  const result = await payload.find({ ...query, where: { slug: { equals: slug } } })
+  if (result.docs[0]) return result.docs[0]
 
-  // Numeric ID → find by ID and redirect to slug URL
-  if (/^\d+$/.test(slug)) {
-    const byId = await payload.find({
-      collection: 'projects',
-      where: { id: { equals: slug } },
-      depth: 1,
-      locale,
-    })
-    const project = byId.docs[0]
-    if (project?.slug) permanentRedirect(`/projects/${project.slug}`)
-    return project ?? null
+  // Canonical numeric slugs take precedence over legacy IDs.
+  if (/^\d+$/.test(slug) && Number(slug) <= 2147483647) {
+    const byId = await payload.find({ ...query, where: { id: { equals: Number(slug) } } })
+    const doc = byId.docs[0]
+    if (doc?.slug) permanentRedirect(`${base}/${doc.slug}`)
+    if (doc) return doc
   }
 
-  const res = await payload.find({
-    collection: 'projects',
-    where: { slug: { equals: slug } },
-    depth: 1,
-    locale,
-  })
-  if (res.docs[0]) return res.docs[0]
-
-  // Slug not found — check if it was renamed
   const redirect = await payload.find({
     collection: 'redirects',
     where: { and: [{ from: { equals: slug } }, { collectionType: { equals: 'project' } }] },
     limit: 1,
     depth: 0,
   })
-  if (redirect.docs[0]) permanentRedirect(`/projects/${redirect.docs[0].to}`)
+  const to = redirect.docs[0]?.to
+  if (to && to !== slug) permanentRedirect(`${base}/${to}`)
   return null
-}
+})
 
 export async function generateMetadata({
   params,
@@ -63,7 +57,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params
   const locale = (await getLocale()) as Locale
-  const project = await findProject(slug)
+  const project = await findProject(slug, locale)
   if (!project) return { title: 'Graphic Designer' }
 
   const title = project.meta?.title ?? project.name ?? ''
@@ -86,8 +80,8 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const locale = (await getLocale()) as Locale
-  const project = await findProject(slug)
-  if (!project) return <NotFoundPage />
+  const project = await findProject(slug, locale)
+  if (!project) notFound()
 
   const img = project.image as Media | null
   const rawImageUrl = absoluteMediaUrl(img?.url)
@@ -148,18 +142,10 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     personNode(),
   )
 
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const projects = await payload.find({
-    collection: 'projects',
-    where: { id: { equals: project.id } },
-    locale,
-  })
-
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <ProjectPage projects={projects} />
+      <ProjectPage project={project} />
     </>
   )
 }

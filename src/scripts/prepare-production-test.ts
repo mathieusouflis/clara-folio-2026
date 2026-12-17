@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { postgresAdapter, sql } from '@payloadcms/db-postgres'
 import { getPayload } from 'payload'
 import config from '../payload.config.js'
@@ -29,6 +30,10 @@ const payload = await getPayload({
 })
 
 try {
+  // Exercise image optimization and decoding without contacting object storage.
+  await sharp({ create: { width: 100, height: 100, channels: 3, background: '#e47753' } })
+    .webp()
+    .toFile('public/homepage-smoke.webp')
   const { drizzle: db } = payload.db
   // SQL fixtures avoid upload network calls and Next cache/translation hooks.
   // A showcased project makes the homepage populate a real media relationship.
@@ -54,7 +59,8 @@ try {
       SELECT 'Homepage smoke category', 'en', id FROM category
     )
     INSERT INTO categories_rels ("order", parent_id, path, projects_id)
-    SELECT 1, category.id, 'showcasedProjects', project.id FROM category, project;
+    SELECT 1, category.id, relation.path, project.id FROM category, project,
+      (VALUES ('showcasedProjects'), ('relatedProjects')) AS relation(path);
   `)
 
   // Recreate the already-deployed schema, rather than allowing development
@@ -62,10 +68,16 @@ try {
   await db.execute(sql`
     ALTER TABLE media ADD COLUMN IF NOT EXISTS "_object_key" varchar;
     ALTER TABLE media DROP COLUMN IF EXISTS "_objectkey";
+    DROP INDEX IF EXISTS "about_locales_parent_id_idx";
+    DROP INDEX IF EXISTS "categories_locales_parent_id_idx";
+    DROP INDEX IF EXISTS "projects_content_content_description_locales_parent_id_idx";
+    DROP INDEX IF EXISTS "projects_content_locales_parent_id_idx";
+    DROP INDEX IF EXISTS "projects_locales_parent_id_idx";
+    DROP INDEX IF EXISTS "services_locales_parent_id_idx";
     DELETE FROM payload_migrations WHERE batch = -1;
   `)
   for (const migration of migrations) {
-    if (migration.name === '20261120_fix_media_object_key') continue
+    if (migration.name === '20261120_fix_media_object_key') break
     await db.execute(sql`
       INSERT INTO payload_migrations (name, batch)
       SELECT ${migration.name}, 1
@@ -73,7 +85,7 @@ try {
     `)
   }
   await db.execute(sql`
-    DELETE FROM payload_migrations WHERE name = '20261120_fix_media_object_key';
+    DELETE FROM payload_migrations WHERE name IN ('20261120_fix_media_object_key', '20261217_payload_3_97_locale_indexes');
   `)
 } finally {
   await payload.db.destroy?.()

@@ -44,6 +44,7 @@ export function FooterClient({ socialLinks }: { socialLinks: SocialLink[] }) {
     const footer = footerRef.current
     if (!footer) return
 
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const ctx = gsap.context(() => {
       const animItems = footer.querySelectorAll('[data-footer-animate]')
       if (animItems.length > 0) {

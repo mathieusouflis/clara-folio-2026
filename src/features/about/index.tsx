@@ -1,17 +1,13 @@
 import { BlurImage } from '@/components/ui/blur-image'
-import { getPayload } from 'payload'
+import type { About } from '@/payload-types'
 import { Grid, GridItem } from '@/components/layout/grid'
 import { AnimatedSection } from '@/components/ui/animated-section'
-import config from '@/payload.config'
-import { getLocale, getTranslations } from 'next-intl/server'
+import { getTranslations } from 'next-intl/server'
 
-export async function AboutPage() {
+export async function AboutPage({ aboutGlobal }: { aboutGlobal: About }) {
   const t = await getTranslations('about')
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const locale = (await getLocale()) as 'en' | 'fr'
-  const aboutGlobal = await payload.findGlobal({ slug: 'about', locale })
 
+  const portrait = typeof aboutGlobal.image === 'object' ? aboutGlobal.image : null
   const experiences = aboutGlobal.experiences
   const education = aboutGlobal.education
   const hardSkillsCategories = aboutGlobal.hardSkillsCategories
@@ -23,29 +19,32 @@ export async function AboutPage() {
       {/* ── Hero ─────────────────────────────────────────────── */}
       <Grid className="min-h-screen">
         {/* Image : à gauche sur desktop, pleine largeur sur mobile */}
-        <GridItem
-          span={'full'}
-          className="flex flex-col justify-center pt-20 md:pt-0 md:col-start-2! md:col-end-6!"
-        >
-          <AnimatedSection x={-30} y={0} duration={1} delay={0.3} mountOnly>
-            <BlurImage
-              className="h-auto aspect-5/6 w-full max-h-[70vh] md:max-h-none object-cover"
-              src={typeof aboutGlobal.image === 'number' ? '' : (aboutGlobal.image.url ?? '')}
-              alt={typeof aboutGlobal.image === 'number' ? '' : aboutGlobal.image.alt}
-              width={1920}
-              height={1080}
-              priority
-            />
-          </AnimatedSection>
-        </GridItem>
+        {portrait?.url && (
+          <GridItem
+            span={'full'}
+            className="flex flex-col justify-center pt-20 md:pt-0 md:col-start-2! md:col-end-6!"
+          >
+            <AnimatedSection x={-30} y={0} duration={1} delay={0.3} mountOnly>
+              <BlurImage
+                className="h-auto aspect-5/6 w-full max-h-[70vh] md:max-h-none object-cover"
+                src={portrait.url}
+                alt={portrait.alt}
+                width={portrait.width || 1000}
+                height={portrait.height || 1200}
+                sizes="(min-width: 768px) 33vw, 100vw"
+                loading="eager"
+              />
+            </AnimatedSection>
+          </GridItem>
+        )}
 
         {/* Texte : à droite sur desktop, sous l'image sur mobile */}
         <GridItem
           span={'full'}
-          className="flex flex-col gap-8 md:gap-16 justify-start py-8 md:py-0 md:col-start-6! md:col-end-12! md:justify-center"
+          className="flex flex-col gap-8 md:gap-16 justify-center py-8 md:py-0 md:col-start-6! md:col-end-12! md:justify-center"
         >
           <AnimatedSection y={20} duration={0.9} delay={0.5} mountOnly>
-            <h1 className="font-aston-script text-5xl md:text-6xl lg:text-7xl text-white md:whitespace-nowrap">
+            <h1 className="font-aston-script text-[min(9vw,4rem)] md:text-[min(4.5vw,4.5rem)] leading-[1.65] text-white">
               {aboutGlobal.name}
             </h1>
             {aboutGlobal.description && (

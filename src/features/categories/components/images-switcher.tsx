@@ -1,54 +1,21 @@
 'use client'
 
 import { BlurImage } from '@/components/ui/blur-image'
-import { useEffect, useRef, useState } from 'react'
-import { gsap } from 'gsap'
+import { useEffect, useState } from 'react'
 
-export function ImageSwitcher({ images, hidden }: { images: string[]; hidden?: boolean }) {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0)
-  const imageWrapperRef = useRef<HTMLDivElement>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-
+export function ImageSwitcher({ images }: { images: string[] }) {
+  const [index, setIndex] = useState(0)
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      setCurrentImageIndex((prev) => (prev + 1) % images.length)
-    }, 2000)
-    return () => clearTimeout(timeout)
-  }, [currentImageIndex, images.length])
+    if (images.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = setInterval(() => setIndex((i) => (i + 1) % images.length), 2000)
+    return () => clearInterval(timer)
+  }, [images.length])
 
-  // Cross-fade on image change — target the wrapper so BlurImage can manage the img opacity
-  useEffect(() => {
-    if (!imageWrapperRef.current) return
-    gsap.fromTo(imageWrapperRef.current, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power2.out' })
-  }, [currentImageIndex])
-
-  // Container visibility
-  useEffect(() => {
-    if (!containerRef.current) return
-    gsap.to(containerRef.current, {
-      opacity: hidden ? 0 : 1,
-      duration: 0.35,
-      ease: 'power2.out',
-    })
-  }, [hidden])
-
-  if (!images.length) return null
-
+  const src = images[index] ?? images[0]
+  if (!src) return null
   return (
-    <div
-      ref={containerRef}
-      className="flex flex-col items-center fixed my-[calc(var(--grid-margin-mobile)*2)] mx-(--grid-margin-mobile) right-0 top-0 z-0"
-      style={{ opacity: 0 }}
-    >
-      <div ref={imageWrapperRef}>
-        <BlurImage
-          src={images[currentImageIndex]}
-          alt={'Category Image'}
-          width={1940}
-          height={1080}
-          className="aspect-18/24 w-auto h-[calc(100vh-2*var(--grid-margin-mobile)*2)] object-cover"
-        />
-      </div>
+    <div className="absolute right-(--grid-margin-mobile) top-12 bottom-12 aspect-3/4">
+      <BlurImage src={src} alt="" fill sizes="75vh" className="object-cover" />
     </div>
   )
 }

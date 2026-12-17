@@ -1,16 +1,9 @@
-import { getPayload } from 'payload'
-import { getLocale } from 'next-intl/server'
+import type { Service } from '@/payload-types'
 import { Grid, GridItem } from '@/components/layout/grid'
 import { AnimatedSection } from '@/components/ui/animated-section'
 import { TransitionLink } from '@/components/layout/transition/TransitionLink'
-import config from '@/payload.config'
 
-export async function ServicesPage() {
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const locale = (await getLocale()) as 'en' | 'fr'
-  const services = await payload.findGlobal({ slug: 'services', locale })
-
+export function ServicesPage({ services }: { services: Service }) {
   const items = services.services ?? []
   const email = services.email ?? 'contact@clarabaptista.com'
 

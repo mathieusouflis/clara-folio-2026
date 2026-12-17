@@ -28,7 +28,7 @@ async function main() {
   for (const doc of docs) {
     const label = `[${doc.id}] ${doc.name ?? '(no name)'}`
     try {
-      const content = (doc.content ?? []) as any[]
+      const content = doc.content ?? []
 
       // Collect every translatable string in a stable order.
       const texts: string[] = []
@@ -48,7 +48,7 @@ async function main() {
       const frContent = content.map((section) => ({
         ...section,
         title: translated[idx++],
-        contentDescription: (section.contentDescription ?? []).map((d: any) => ({
+        contentDescription: (section.contentDescription ?? []).map((d) => ({
           ...d,
           text: translated[idx++],
         })),
@@ -58,6 +58,7 @@ async function main() {
         collection: 'projects',
         id: doc.id,
         locale: 'fr',
+        context: { skipTrigger: true },
         data: {
           // Keep the title as the English version.
           name: doc.name,

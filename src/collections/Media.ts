@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache'
 import type { CollectionConfig } from 'payload'
 
 export const Media: CollectionConfig = {
@@ -21,23 +22,22 @@ export const Media: CollectionConfig = {
     },
   ],
   hooks: {
-    beforeChange: [
-      ({ data }) => {
-        const ext = /\.(png|jpe?g|gif|tiff?|bmp)$/i
-        if (data.filename && typeof data.filename === 'string') {
-          data.filename = data.filename.replace(ext, '.webp')
-        }
-        if (data.url && typeof data.url === 'string') {
-          data.url = data.url.replace(ext, '.webp')
-        }
-        if (data.mimeType) {
-          data.mimeType = 'image/webp'
-        }
-        return data
+    afterChange: [
+      ({ req, doc }) => {
+        if (req.payloadAPI !== 'local') revalidatePath('/(frontend)/[locale]', 'layout')
+        return doc
+      },
+    ],
+    afterDelete: [
+      ({ req, doc }) => {
+        if (req.payloadAPI !== 'local') revalidatePath('/(frontend)/[locale]', 'layout')
+        return doc
       },
     ],
   },
   upload: {
+    // Let Payload name the actual Sharp output. Editing alt text must never rename an existing object.
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff', 'image/avif'],
     resizeOptions: {
       width: 2000,
       height: 2000,

@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { getPayload } from 'payload'
 import { getLocale } from 'next-intl/server'
 import { ServicesPage } from '@/features/services'
@@ -12,14 +13,16 @@ import {
   type Locale,
 } from '@/lib/seo'
 
-export async function generateMetadata(): Promise<Metadata> {
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const locale = (await getLocale()) as Locale
-  const services = await payload.findGlobal({ slug: 'services', locale })
+const getServices = cache(async (locale: Locale) => {
+  const payload = await getPayload({ config })
+  return payload.findGlobal({ slug: 'services', locale })
+})
 
-  const title =
-    services.metaTitle ?? 'Freelance Graphic Designer in Paris — Branding & Print'
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = (await getLocale()) as Locale
+  const services = await getServices(locale)
+
+  const title = services.metaTitle ?? 'Freelance Graphic Designer in Paris — Branding & Print'
   const description = services.metaDescription ?? undefined
   const ogUrl = `${BASE_URL}/api/og?title=${encodeURIComponent('Services')}`
 
@@ -33,10 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
   const locale = (await getLocale()) as Locale
-  const services = await payload.findGlobal({ slug: 'services', locale })
+  const services = await getServices(locale)
   const pageUrl = `${BASE_URL}${locale === 'fr' ? '/fr' : ''}/services`
 
   const offerCatalog = {
@@ -76,7 +77,7 @@ export default async function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <ServicesPage />
+      <ServicesPage services={services} />
     </>
   )
 }

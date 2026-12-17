@@ -1,4 +1,4 @@
-import type { BasePayload } from 'payload'
+import type { PayloadRequest } from 'payload'
 
 type CollectionType = 'project' | 'category'
 
@@ -13,43 +13,60 @@ type CollectionType = 'project' | 'category'
  *  3. Upsert redirect from=oldSlug, to=newSlug
  */
 export async function syncSlugRedirects(
-  payload: BasePayload,
+  req: PayloadRequest,
   collectionType: CollectionType,
   oldSlug: string,
   newSlug: string,
 ): Promise<void> {
+  const { payload } = req
   const typeFilter = { collectionType: { equals: collectionType } }
 
   // 1. Delete redirects that used newSlug as a source (now it's a live URL)
   const conflicting = await payload.find({
+    req,
     collection: 'redirects',
     where: { and: [{ from: { equals: newSlug } }, typeFilter] },
-    limit: 100,
-    depth: 0,
-  })
-  await Promise.all(conflicting.docs.map((r) => payload.delete({ collection: 'redirects', id: r.id })))
-
-  // 2. Update stale chains: anything pointing to oldSlug should now point to newSlug
-  const stale = await payload.find({
-    collection: 'redirects',
-    where: { and: [{ to: { equals: oldSlug } }, typeFilter] },
-    limit: 100,
+    pagination: false,
     depth: 0,
   })
   await Promise.all(
-    stale.docs.map((r) => payload.update({ collection: 'redirects', id: r.id, data: { to: newSlug } })),
+    conflicting.docs.map((r) => payload.delete({ req, collection: 'redirects', id: r.id })),
+  )
+
+  // 2. Update stale chains: anything pointing to oldSlug should now point to newSlug
+  const stale = await payload.find({
+    req,
+    collection: 'redirects',
+    where: { and: [{ to: { equals: oldSlug } }, typeFilter] },
+    pagination: false,
+    depth: 0,
+  })
+  await Promise.all(
+    stale.docs.map((r) =>
+      payload.update({ req, collection: 'redirects', id: r.id, data: { to: newSlug } }),
+    ),
   )
 
   // 3. Upsert redirect from=oldSlug → to=newSlug
   const existing = await payload.find({
+    req,
     collection: 'redirects',
     where: { and: [{ from: { equals: oldSlug } }, typeFilter] },
     limit: 1,
     depth: 0,
   })
   if (existing.docs[0]) {
-    await payload.update({ collection: 'redirects', id: existing.docs[0].id, data: { to: newSlug } })
+    await payload.update({
+      req,
+      collection: 'redirects',
+      id: existing.docs[0].id,
+      data: { to: newSlug },
+    })
   } else {
-    await payload.create({ collection: 'redirects', data: { from: oldSlug, to: newSlug, collectionType } })
+    await payload.create({
+      req,
+      collection: 'redirects',
+      data: { from: oldSlug, to: newSlug, collectionType },
+    })
   }
 }
