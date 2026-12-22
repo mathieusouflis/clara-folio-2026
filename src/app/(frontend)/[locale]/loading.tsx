@@ -8,7 +8,8 @@ export default async function Loading() {
       aria-label={locale === 'fr' ? 'Chargement' : 'Loading'}
       className="min-h-svh"
     >
-      <div className="fixed inset-x-0 top-0 h-0.5 bg-white motion-safe:animate-pulse z-[10001]" />
+      {/* With motion enabled, the curtain owns the visible loading bar. */}
+      <div className="fixed bottom-3 left-(--grid-margin) hidden h-px w-[30vw] bg-white/75 motion-reduce:block" />
     </div>
   )
 }

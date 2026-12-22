@@ -1,6 +1,8 @@
 import type React from 'react'
 import type { Metadata } from 'next'
+import 'lenis/dist/lenis.css'
 import '../styles.css'
+import { TransitionProvider } from '@/components/layout/transition/TransitionProvider'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -66,7 +68,9 @@ export default async function LocaleLayout({
         )}
         <NextIntlClientProvider messages={messages}>
           <CustomCursor />
-          <MainLayout>{children}</MainLayout>
+          <TransitionProvider>
+            <MainLayout>{children}</MainLayout>
+          </TransitionProvider>
         </NextIntlClientProvider>
         <Time />
       </body>

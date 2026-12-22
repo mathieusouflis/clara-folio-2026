@@ -45,13 +45,16 @@ export function BlurImage(props: Props) {
 }
 
 function ImageWithPlaceholder({ onLoad, onError, alt, ...props }: Props) {
-  const [pending, setPending] = useState(true)
+  const [status, setStatus] = useState<'pending' | 'loaded' | 'error'>('pending')
 
   // Next/Image also calls onLoad for images already complete at hydration.
   // Keep the placeholder behind the image so it can never hide decoded pixels.
   return (
-    <div className={props.fill ? 'absolute inset-0 isolate' : 'relative isolate'}>
-      {pending && (
+    <div
+      data-image-loaded={status === 'loaded' ? '' : undefined}
+      className={props.fill ? 'absolute inset-0 isolate' : 'relative isolate'}
+    >
+      {status === 'pending' && (
         <div
           aria-hidden="true"
           className="blur-image-skeleton pointer-events-none absolute inset-0 -z-10"
@@ -61,11 +64,11 @@ function ImageWithPlaceholder({ onLoad, onError, alt, ...props }: Props) {
         {...props}
         alt={alt}
         onLoad={(event) => {
-          setPending(false)
+          setStatus('loaded')
           onLoad?.(event)
         }}
         onError={(event) => {
-          setPending(false)
+          setStatus('error')
           onError?.(event)
         }}
       />

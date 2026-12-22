@@ -50,23 +50,32 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gallery-track,
-  .blur-image-skeleton {
+  .gallery-track {
     animation: none !important;
   }
 }
 
-.blur-image-skeleton {
-  /* Dark base: visible on light backgrounds; white shimmer: visible on dark backgrounds */
-  background-color: rgba(0, 0, 0, 0.12);
-  background-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.3) 50%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  animation: blur-image-shimmer 1.5s infinite linear;
+@media (prefers-reduced-motion: no-preference) {
+  .blur-image-skeleton {
+    background-image: linear-gradient(
+      90deg,
+      transparent 35%,
+      rgb(255 255 255 / 20%) 50%,
+      transparent 65%
+    );
+    background-size: 200% 100%;
+    animation: blur-image-shimmer 1.5s infinite linear;
+  }
+
+  [data-image-loaded] {
+    animation: image-reveal 0.7s ease-in-out;
+  }
+}
+
+@keyframes image-reveal {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes blur-image-shimmer {

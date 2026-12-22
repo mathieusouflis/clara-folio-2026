@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
+import { useLenis } from 'lenis/react'
 import { gsap } from 'gsap'
 import { BlurImage } from '@/components/ui/blur-image'
 import { Grid, GridItem } from '@/components/layout/grid'
@@ -11,16 +12,20 @@ export function ProjectHeroClient({ project }: { project: Project }) {
   const tocRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLDivElement>(null)
 
-  const scrollToSection = useCallback((e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault()
-    const target = document.getElementById(id)
-    if (!target) return
-    target.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'instant'
-        : 'smooth',
-    })
-  }, [])
+  const lenis = useLenis()
+  const scrollToSection = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+      e.preventDefault()
+      const target = document.getElementById(id)
+      if (!target) return
+      if (lenis) {
+        lenis.scrollTo(target, { duration: 1.2, easing: (t) => 1 - Math.pow(1 - t, 4) })
+      } else {
+        target.scrollIntoView({ behavior: 'instant' })
+      }
+    },
+    [lenis],
+  )
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return

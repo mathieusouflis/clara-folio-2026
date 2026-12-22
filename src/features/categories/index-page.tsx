@@ -20,6 +20,33 @@ export function CategoriesPageClient({
   const active = hoveredCategoryIndex === null ? null : categoriesData[hoveredCategoryIndex]
   const listRef = useRef<HTMLDivElement>(null)
 
+  const previewRef = useRef<HTMLDivElement>(null)
+
+  function showPreview(index: number | null) {
+    const preview = previewRef.current
+    if (!preview || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setHoveredCategoryIndex(index)
+      return
+    }
+    gsap.killTweensOf(preview)
+    if (index !== null) setHoveredCategoryIndex(index)
+    gsap.to(preview, {
+      opacity: index === null ? 0 : 1,
+      duration: 0.35,
+      ease: 'power2.out',
+      onComplete: () => {
+        if (index === null) setHoveredCategoryIndex(null)
+      },
+    })
+  }
+
+  useEffect(() => {
+    const preview = previewRef.current
+    return () => {
+      if (preview) gsap.killTweensOf(preview)
+    }
+  }, [])
+
   useEffect(() => {
     if (!listRef.current) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -39,7 +66,10 @@ export function CategoriesPageClient({
   return (
     <div className="min-h-screen flex flex-col justify-center relative">
       {/* ImageSwitcher visible uniquement sur desktop (feature hover) */}
-      <div className="fixed inset-0 z-0 pointer-events-none hidden md:block">
+      <div
+        ref={previewRef}
+        className="fixed inset-0 z-0 pointer-events-none hidden md:block motion-safe:opacity-0"
+      >
         {active && <ImageSwitcher key={active.category.id} images={active.images} />}
       </div>
 
@@ -52,7 +82,7 @@ export function CategoriesPageClient({
                 category={data.category}
                 categoryNumber={idx + 1}
                 projectsNumber={data.projectCount}
-                onHoverChange={(hovering) => setHoveredCategoryIndex(hovering ? idx : null)}
+                onHoverChange={(hovering) => showPreview(hovering ? idx : null)}
               />
             ))}
           </div>

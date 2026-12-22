@@ -1,6 +1,6 @@
 'use client'
 
-import { Link } from '@/i18n/navigation'
+import { TransitionLink } from '../transition/TransitionLink'
 import { useTranslations } from 'next-intl'
 import { Grid, GridItem } from '../grid'
 
@@ -16,12 +16,12 @@ export function NotFoundPage() {
         <h1 className="opacity-60 text-white text-5xl md:text-6xl lg:text-8xl font-bold text-center">
           {t('title')}
         </h1>
-        <Link
+        <TransitionLink
           href={'/'}
           className="text-white px-16 py-4 text-[14px] border border-white hover:bg-white hover:text-black hover:border-white duration-300 font-semibold"
         >
           {t('goHome')}
-        </Link>
+        </TransitionLink>
       </GridItem>
     </Grid>
   )

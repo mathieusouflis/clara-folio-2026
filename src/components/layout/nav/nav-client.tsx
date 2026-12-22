@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { gsap } from 'gsap'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils/cn'
@@ -29,6 +30,39 @@ export function NavClient() {
     setLastPathname(pathname)
     setIsOpen(false)
   }
+
+  const menuRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (!menu) return
+    const items = menu.querySelectorAll('li')
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.set([menu, ...items], { clearProps: 'visibility,opacity,transform' })
+      return
+    }
+    if (isOpen) {
+      gsap.set(menu, { visibility: 'visible' })
+      gsap.fromTo(menu, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power2.out' })
+      gsap.fromTo(
+        items,
+        { y: 24, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          delay: 0.1,
+          stagger: 0.07,
+          duration: 0.5,
+          ease: 'power3.out',
+        },
+      )
+    } else if (menu.style.visibility === 'visible') {
+      gsap.to(menu, { autoAlpha: 0, duration: 0.2 })
+    }
+    return () => {
+      gsap.killTweensOf(menu)
+      gsap.killTweensOf(items)
+    }
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return
@@ -101,8 +135,10 @@ export function NavClient() {
       {/* Overlay menu mobile */}
       <div
         id="mobile-menu"
-        className="fixed inset-0 md:hidden z-[9995] bg-[#0000ff] flex-col items-center justify-center"
-        hidden={!isOpen}
+        className={cn('fixed inset-0 md:hidden z-[9995] bg-[#0000ff]', !isOpen && 'invisible')}
+        ref={menuRef}
+        inert={!isOpen}
+        aria-hidden={!isOpen}
       >
         <ul className="flex h-full items-center justify-center flex-col gap-[min(5svh,2.5rem)] pt-16">
           {pages.map((page) => (

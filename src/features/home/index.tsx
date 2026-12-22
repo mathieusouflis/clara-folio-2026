@@ -16,14 +16,17 @@ export async function HomePageWrapper() {
         image: true,
       },
     },
-    limit: 0,
+    pagination: false,
+    depth: 2,
   })
 
-  const categoriesList = categories.docs || []
-  const projectsList = categoriesList
-    .flatMap((c) => c.showcasedProjects || [])
-    .filter((p) => typeof p !== 'number')
-    .filter(({ image }) => image && typeof image !== 'number' && image.url)
+  const images = categories.docs
+    .flatMap((category) => category.showcasedProjects ?? [])
+    .flatMap((project) => {
+      if (typeof project === 'number') return []
+      const image = project.image
+      return image && typeof image !== 'number' && image.url ? [image.url] : []
+    })
 
-  return <HomePage projectsList={projectsList} />
+  return <HomePage images={images} />
 }
